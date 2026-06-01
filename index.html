@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>MediScan AI - Medical Image Processor</title>
+    
+    <!-- External Libraries -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.15.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- iOS Status Bar Fix -->
+    <div class="status-bar-fix"></div>
+    
+    <!-- Main Container -->
+    <div class="app-container">
+        
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-content">
+                <i class="fas fa-microscope logo-icon"></i>
+                <h1>MediScan<span>AI</span></h1>
+                <div class="powered-by">
+                    <i class="fas fa-brain"></i>
+                    <span>Active Contour Segmentation</span>
+                </div>
+            </div>
+        </header>
+        
+        <!-- Image Type Selector -->
+        <div class="image-type-section">
+            <h3><i class="fas fa-filter"></i> Select Imaging Modality</h3>
+            <div class="type-selector">
+                <button class="type-btn active" data-type="mri">
+                    <i class="fas fa-magnet"></i>
+                    <span>MRI</span>
+                    <small>T1/T2 Weighted</small>
+                </button>
+                <button class="type-btn" data-type="ct">
+                    <i class="fas fa-cube"></i>
+                    <span>CT</span>
+                    <small>Hounsfield Units</small>
+                </button>
+                <button class="type-btn" data-type="xray">
+                    <i class="fas fa-bone"></i>
+                    <span>X-Ray</span>
+                    <small>Radiograph</small>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Upload Section -->
+            <div class="upload-section" id="uploadSection">
+                <div class="upload-area" id="uploadArea">
+                    <i class="fas fa-cloud-upload-alt upload-icon"></i>
+                    <h3>Upload Medical Image</h3>
+                    <p>Tap or drag & drop MRI, CT, or X-ray image</p>
+                    <div class="format-badges">
+                        <span>DICOM</span>
+                        <span>NIfTI</span>
+                        <span>PNG/JPG</span>
+                        <span>DICOMDIR</span>
+                    </div>
+                    <input type="file" id="fileInput" accept="image/*, .dcm" hidden>
+                    <button class="btn-primary" id="uploadBtn">
+                        <i class="fas fa-plus-circle"></i> Select Image
+                    </button>
+                </div>
+                
+                <!-- Preview Container -->
+                <div class="preview-container" id="previewContainer" style="display: none;">
+                    <div class="preview-header">
+                        <h4><i class="fas fa-image"></i> Image Preview</h4>
+                        <button class="btn-icon" id="closePreview">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="image-wrapper">
+                        <canvas id="imageCanvas" width="512" height="512"></canvas>
+                    </div>
+                    <div class="image-info" id="imageInfo">
+                        <span>Resolution: -- x --</span>
+                        <span>Modality: --</span>
+                        <span>Size: -- KB</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Processing Controls -->
+            <div class="processing-section" id="processingSection" style="display: none;">
+                <div class="control-group">
+                    <h4><i class="fas fa-sliders-h"></i> Active Contour Parameters</h4>
+                    <div class="slider-container">
+                        <label>
+                            <span><i class="fas fa-dharmachakra"></i> Alpha (Smoothness)</span>
+                            <input type="range" id="alphaSlider" min="0" max="1" step="0.01" value="0.15">
+                            <span class="value" id="alphaValue">0.15</span>
+                        </label>
+                        <label>
+                            <span><i class="fas fa-charging-station"></i> Beta (Edge Attraction)</span>
+                            <input type="range" id="betaSlider" min="0" max="1" step="0.01" value="0.25">
+                            <span class="value" id="betaValue">0.25</span>
+                        </label>
+                        <label>
+                            <span><i class="fas fa-rocket"></i> Gamma (Evolution Rate)</span>
+                            <input type="range" id="gammaSlider" min="0" max="1" step="0.01" value="0.45">
+                            <span class="value" id="gammaValue">0.45</span>
+                        </label>
+                        <label>
+                            <span><i class="fas fa-redo-alt"></i> Iterations</span>
+                            <input type="range" id="iterSlider" min="5" max="50" step="1" value="25">
+                            <span class="value" id="iterValue">25</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <!-- Action Buttons -->
+                <div class="action-buttons">
+                    <button class="btn-process" id="processBtn">
+                        <i class="fas fa-play-circle"></i> Process with Active Contour
+                    </button>
+                    <button class="btn-reset" id="resetBtn">
+                        <i class="fas fa-undo-alt"></i> Reset
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Results Section -->
+            <div class="results-section" id="resultsSection" style="display: none;">
+                <div class="results-header">
+                    <h4><i class="fas fa-chart-line"></i> Segmentation Results</h4>
+                    <div class="view-toggle">
+                        <button class="view-btn active" data-view="overlay">
+                            <i class="fas fa-layer-group"></i> Overlay
+                        </button>
+                        <button class="view-btn" data-view="contour">
+                            <i class="fas fa-draw-polygon"></i> Contour
+                        </button>
+                        <button class="view-btn" data-view="uncertainty">
+                            <i class="fas fa-chart-area"></i> Uncertainty
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Result Canvas -->
+                <div class="result-canvas-container">
+                    <canvas id="resultCanvas" width="512" height="512"></canvas>
+                    <div class="processing-indicator" id="processingIndicator" style="display: none;">
+                        <div class="spinner"></div>
+                        <p>Processing with Bayesian Active Contour...</p>
+                    </div>
+                </div>
+                
+                <!-- Metrics Dashboard -->
+                <div class="metrics-dashboard">
+                    <div class="metric-card">
+                        <div class="metric-icon"><i class="fas fa-chart-pie"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-label">Dice Coefficient</span>
+                            <span class="metric-value" id="diceScore">--</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon"><i class="fas fa-ruler-combined"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-label">Hausdorff Distance (HD95)</span>
+                            <span class="metric-value" id="hd95Score">--</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon"><i class="fas fa-chart-line"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-label">IoU (Jaccard Index)</span>
+                            <span class="metric-value" id="iouScore">--</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon"><i class="fas fa-tachometer-alt"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-label">Processing Time</span>
+                            <span class="metric-value" id="procTime">-- ms</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Uncertainty Chart -->
+                <div class="chart-container">
+                    <canvas id="uncertaintyChart" width="400" height="200"></canvas>
+                </div>
+                
+                <!-- Action Buttons -->
+                <div class="result-actions">
+                    <button class="btn-download" id="downloadBtn">
+                        <i class="fas fa-download"></i> Download Segmentation
+                    </button>
+                    <button class="btn-report" id="reportBtn">
+                        <i class="fas fa-file-medical-alt"></i> Generate Report
+                    </button>
+                    <button class="btn-new" id="newImageBtn">
+                        <i class="fas fa-plus"></i> New Image
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Status Bar -->
+        <div class="status-bar">
+            <div class="status-item">
+                <i class="fas fa-microchip"></i>
+                <span>AI Model: Bayesian Active Contour</span>
+            </div>
+            <div class="status-item">
+                <i class="fas fa-mobile-alt"></i>
+                <span>Optimized for iPhone 13</span>
+            </div>
+            <div class="status-item">
+                <i class="fas fa-lock"></i>
+                <span>On-Device Processing</span>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Scripts -->
+    <script src="js/utils.js"></script>
+    <script src="js/imageProcessor.js"></script>
+    <script src="js/modelLoader.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
